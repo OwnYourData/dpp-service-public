@@ -40,4 +40,22 @@ RSpec.describe CompactJws do
       expect { described_class.parse(text) }.to raise_error(described_class::Malformed), text
     end
   end
+  # The signature of a passport stays EdDSA (docs/Integrity.md section 10):
+  # an ES256 JWS is not valid here, whatever key it comes with.
+  it "takes EdDSA only, not ES256 and not a typed document key" do
+    p256 = OpenSSL::PKey::EC.generate("prime256v1")
+    head = described_class.encode(JSON.generate({ "alg" => "ES256", "kid" => kid }))
+    body = described_class.encode(payload)
+    der  = p256.sign(OpenSSL::Digest.new("SHA256"), "#{head}.#{body}")
+    r_s  = OpenSSL::ASN1.decode(der).value.map { |n| n.value.to_s(2).rjust(32, "\x00".b) }.join
+    es256 = described_class.parse("#{head}.#{body}.#{described_class.encode(r_s)}")
+    typed = DidDocumentKey.build(DidDocumentKey::P256, p256.public_key.to_octet_string(:uncompressed))
+    eddsa = described_class.parse(described_class.sign(payload, key, kid: kid))
+
+    expect(described_class.valid?(es256, p256)).to be(false)
+    expect(described_class.valid?(es256, typed)).to be(false)
+    expect(described_class.valid?(es256, typed.key)).to be(false)
+    expect(described_class.valid?(eddsa, DidDocumentKey.build(DidDocumentKey::ED25519, key.verify_key.to_bytes))).to be(false)
+    expect(typed.refusal("ES256", es256.signing_input, es256.signature)).to be_nil
+  end
 end

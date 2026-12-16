@@ -544,7 +544,12 @@ bundle exec ruby bin/verify_writes writes.jsonl
 ```
 
 `bin/verify_writes` checks for every write that the token verifies with the
-key of its issuer, that it names the issuer, `jti` and `rqh` the entry records,
+document key of its issuer, with the algorithm that belongs to that key:
+`EdDSA` for an Ed25519 key, `ES256` for a P-256 key, its signature as `r || s`
+(64 bytes, not DER). Any other pairing fails, and the finding gives the
+reason: an algorithm that does not match the key, a DER signature, a signature
+that is not valid, or a key that cannot be resolved. It checks further that
+the token names the issuer, `jti` and `rqh` the entry records,
 that `rqh` is the hash of the method, target and body digest recorded, and
 that the write lies within the lifetime of its token. Across the writes it
 checks that no `jti` comes twice, that every write has an outcome, and that no

@@ -15,8 +15,9 @@ model follows **EN 18223:2026**; identifiers may be W3C DIDs (**EN 18219:2026**,
   require a bearer token.
 
 > The hosted instance runs `DPP_AUTH_MODE=did`: the bearer token has to be a
-> self-issued JWT, EdDSA-signed with the document key of the issuer's
-> `did:oyd`, and only the DID that created a passport may update or delete it.
+> self-issued JWT, signed with the document key of the issuer's `did:oyd`
+> (EdDSA for an Ed25519 key, ES256 for a P-256 key), and only the DID that
+> created a passport may update or delete it.
 > *Issuing a token* below shows how to mint the DID and sign the token; keep
 > that snippet as `mint_token.rb`. The unsigned token in the setup block is the
 > fallback for your own instance running `permissive`, where the signature is
@@ -117,10 +118,45 @@ puts JWT.encode(claims, signing_key, "EdDSA", { "kid" => "#{did}#key-doc" })
 `require "jwt/eddsa"` is not optional — without this line the `jwt` gem does not
 know the EdDSA algorithm and aborts with "Unsupported signing method".
 
+**Variant — a P-256 document key (ES256).** A `did:oyd` can also have a P-256
+document key, typically because the private key lives in a secure element or an
+HSM and never leaves it. Its tokens are signed with ES256, with the same claims
+and the same `kid`. The algorithm has to match the key: the service accepts
+`EdDSA` only for an Ed25519 document key and `ES256` only for a P-256 one, and
+refuses every other combination, `none` and HMAC algorithms with `401`.
+
+The signature is formed as for any JWS (RFC 7515, RFC 7518 3.4):
+
+- signing input: `BASE64URL(header) "." BASE64URL(payload)`, both without
+  padding, header `{"alg":"ES256","kid":"<did>#key-doc","typ":"JWT"}`;
+- ECDSA over SHA-256 of the signing input with the P-256 document key;
+- signature: `r || s`, each as 32 bytes big-endian (64 bytes together),
+  Base64url without padding, appended after a second `"."`.
+
+A DER-encoded ECDSA signature, as many HSMs and `openssl dgst -sign` return it,
+is refused; convert it to `r || s` first. With the key at hand as an
+`OpenSSL::PKey::EC`, the `jwt` gem does all of this:
+
+```ruby
+puts JWT.encode(claims, ec_key, "ES256", { "kid" => "#{did}#key-doc", "typ" => "JWT" })
+```
+
+When the secure element only signs a digest and returns DER:
+
+```ruby
+input = [header, claims].map { |part| b64.(JSON.generate(part)) }.join(".")
+der   = secure_element_sign(Digest::SHA256.digest(input))
+r_s   = OpenSSL::ASN1.decode(der).value.map { |n| n.value.to_s(2).rjust(32, "\x00".b) }.join
+puts "#{input}.#{b64.(r_s)}"
+```
+
 **Step 3 — use it.** The result goes onto the call as
 `Authorization: Bearer …`, nothing else changes. Each token is accepted once:
 the service records its `jti` until it expires and refuses it after that, so
 mint a fresh one for every call. Its `exp` may lie at most 15 minutes ahead.
+The service allows for clocks that differ by up to 60 seconds: `iat` may lie
+up to 60 s ahead of the service's clock, and `exp` up to 15 minutes plus 60 s.
+A token whose `exp` has passed is refused.
 
 The token of a write names the one request it is for. Its `rqh` claim is the
 hash over the method, the request-target (path and query, exactly as sent) and

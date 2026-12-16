@@ -40,11 +40,13 @@ In what follows, `{DPP}` and `{PID}` are written for the encoded form, for reada
 
 Reading is open, writing requires a bearer token. Since 2026-08-17 the hosted instance
 `https://dpp-service.ownyourdata.eu` runs with `DPP_AUTH_MODE=did`: a write request must
-carry a self-issued JWT that is EdDSA-signed with the document key of the issuer's
+carry a self-issued JWT that is signed with the document key of the issuer's
 `did:oyd` and that has the claims `iss` = `sub` = the issuer's DID,
 `aud` = `https://dpp-service.ownyourdata.eu`, `iat`, `exp` (at most 900 s after `iat`)
-and `jti`. An unsigned token (`alg: none`) is refused with `401`. In addition, only the
-DID that created a passport may update or delete it; another DID gets `403` with
+and `jti`. Clocks may differ by up to 60 s: `iat` may lie up to 60 s ahead of the
+service's clock, and `exp` up to 900 + 60 s ahead of it. An unsigned token
+(`alg: none`) is refused with `401`. In addition, only the DID that created a passport
+may update or delete it; another DID gets `403` with
 statusCode `ClientForbidden`. Reading stays open and needs no token.
 
 How such a token is issued is described in
@@ -64,7 +66,11 @@ own with these claims, signed with the document key of your `did:oyd`:
 }
 ```
 
-Header `{"alg":"EdDSA","typ":"JWT"}`. Against your own instance running
+Header `{"alg":"EdDSA","typ":"JWT"}` for an Ed25519 document key, or
+`{"alg":"ES256","typ":"JWT"}` for a P-256 document key, for instance one held in a
+secure element or an HSM; the ES256 signature is `r || s` (64 bytes, Base64url), not
+DER. The algorithm has to match the type of the document key; any other combination
+is refused with `401`. Against your own instance running
 `permissive` the signature is not checked and any decodable token gets through;
 against the hosted instance an unsigned one is refused with `401`.
 

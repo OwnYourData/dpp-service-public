@@ -102,19 +102,25 @@ ownership is enforced: every caller may change every passport. That is
 convenient for development and not safe for production.
 
 For production operation set `did`: the token must then be a self-issued JWT,
-EdDSA-signed with the document key of the issuer's `did:oyd`, carrying
-`iss` = `sub` = the issuer's DID, `aud` = the base URL of this service
-(`DPP_AUTH_AUDIENCE`), `iat`, an `exp` at most 900 s after `iat` and after
-now, and `jti`. Each token is accepted once: the service records issuer and
-`jti` in the database until the token expires and refuses the same pair after
-that, on every replica. A client therefore mints a token per request. The token
+signed with the document key of the issuer's `did:oyd` with the algorithm that
+belongs to that key: `EdDSA` for an Ed25519 key, `ES256` for a P-256 key (for
+instance one held in a secure element or an HSM), its signature as `r || s`,
+not DER. Any other algorithm, and any other pairing of algorithm and key, is
+refused. The token carries `iss` = `sub` = the issuer's DID, `aud` = the base
+URL of this service (`DPP_AUTH_AUDIENCE`), `iat`, an `exp` at most 900 s after
+`iat`, and `jti`. Clocks may differ by up to 60 s: `iat` may lie up to 60 s
+ahead of the service's clock, and `exp` up to 900 + 60 s ahead of it. Each
+token is accepted once: the service records issuer and `jti` in the database
+until the token expires and refuses the same pair after that, on every
+replica. A client therefore mints a token per request. The token
 of a write also carries `rqh`, the hash over its method, request-target and body
 (docs/Integrity.md section 11), so it holds for that one request only. A refused
 token is answered with `401` and `WWW-Authenticate: Bearer error="invalid_token"`.
 Before a write is made, the service keeps its token, together with what the
 token binds, in the write log; `bin/rails dpp:writes:export DPP=<dppId>` gives
 the entries of one passport, and `bin/verify_writes` checks them against the
-public keys of the DIDs that signed them.
+public keys of the DIDs that signed them, with the same pairing of algorithm
+and key.
 On top of that, only the DID that created a passport may update or delete it;
 another DID is refused with `403` and `statusCode` `ClientForbidden`. Reading
 the public part of a passport needs no token in either mode; in `did` mode the

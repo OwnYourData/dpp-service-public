@@ -12,6 +12,11 @@ require "json"
 # (OperatorSignature), and bin/sign_dpp and bin/verify_dpp create and check
 # them outside the application. One implementation on both sides, so a
 # signature the tools make is one the service takes.
+#
+# +valid?+ takes EdDSA only, for the signature of a passport. The bearer
+# tokens in the write log are taken apart here too (WriteEvidence), but
+# checked against the typed document key of their issuer
+# (DidDocumentKey::Key#refusal), which knows ES256 as well.
 module CompactJws
   ALGORITHM = "EdDSA"
 
@@ -73,9 +78,9 @@ module CompactJws
   end
 
   # Whether +jws+ carries an EdDSA signature that verifies with +verify_key+
-  # (an Ed25519::VerifyKey).
+  # (an Ed25519::VerifyKey). Any other algorithm or key is not valid here.
   def valid?(jws, verify_key)
-    return false unless jws.header["alg"] == ALGORITHM && verify_key
+    return false unless jws.header["alg"] == ALGORITHM && verify_key.is_a?(Ed25519::VerifyKey)
 
     verify_key.verify(jws.signature, jws.signing_input)
     true

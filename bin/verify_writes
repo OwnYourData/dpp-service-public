@@ -9,7 +9,9 @@
 # The operator of the service exports the write log of a passport
 # (docs/Integrity.md section 11); this tool checks it with nothing but the
 # file and the public web, where it resolves the DIDs that signed the tokens.
-# For every write: the token verifies with the key of its issuer, it names
+# For every write: the token verifies with the document key of its issuer
+# (EdDSA for an Ed25519 key, ES256 with the signature as r || s for a P-256
+# key; any other pairing fails, and the finding says why), it names
 # what the entry records, its request hash is that of the method,
 # request-target and body digest recorded, and the write lies within the
 # lifetime of the token. Across the writes: no jti twice, an outcome for
@@ -27,13 +29,15 @@ begin
 rescue LoadError
   abort("verify_writes needs the oydid gem: run it as `bundle exec ruby bin/verify_writes <file>`")
 end
+require_relative "../app/lib/did_document_key"
 require_relative "../app/lib/write_evidence"
 
 path = ARGV.first
 abort("usage: bin/verify_writes <export of dpp:writes:export>") if path.nil? || !File.file?(path)
 
-# The document key of a did:oyd, as it resolves now. A key changed since a
-# token was signed makes that token fail here; the tool says which key it used.
+# The document key of a did:oyd with its type, as it resolves now. A key
+# changed since a token was signed makes that token fail here; the tool says
+# which key it used.
 KEYS = {}
 resolve = lambda do |kid|
   KEYS.fetch(kid) do
@@ -44,8 +48,7 @@ resolve = lambda do |kid|
       info, = Oydid.read(did, {})
       next nil if info.nil? || info["error"].to_i != 0
 
-      raw = Oydid.multi_decode(info.dig("doc", "key").to_s.split(":").first.to_s).first
-      raw && raw.bytesize >= 32 ? Ed25519::VerifyKey.new(raw[-32..]) : nil
+      DidDocumentKey.from_multicodec(Oydid.multi_decode(info.dig("doc", "key").to_s.split(":").first.to_s).first)
     rescue StandardError
       nil
     end
@@ -68,5 +71,5 @@ evidence.findings.each { |f| puts "       #{f.at}  #{f.operation}: #{f.text}" }
 puts
 puts "#{evidence.writes.size} writes: #{evidence.count(:bound)} bound to their request and verified, " \
      "#{evidence.count(:unbound)} unbound, #{evidence.count(:fail)} failed"
-puts "keys used: #{KEYS.keys.join(', ')}" unless KEYS.empty?
+puts "keys used: #{KEYS.map { |kid, key| "#{kid} (#{key ? key.type : 'unresolved'})" }.join(', ')}" unless KEYS.empty?
 exit(evidence.failed? ? 1 : 0)

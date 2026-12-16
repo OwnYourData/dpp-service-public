@@ -12,7 +12,8 @@ require_relative "request_binding"
 # bin/verify_writes.
 #
 # For every write it checks that the token is a JWS that verifies with the
-# key of its issuer, that it names the issuer, the jti and the request hash
+# document key of its issuer — EdDSA for an Ed25519 key, ES256 (r || s) for a
+# P-256 key, nothing else (DidDocumentKey) — that it names the issuer, the jti and the request hash
 # the entry records, that the request hash is the one of the method,
 # request-target and body digest recorded, and that the write happened while
 # the token was valid. Across the writes it checks that no jti comes twice,
@@ -26,8 +27,8 @@ class WriteEvidence
 
   attr_reader :findings, :writes
 
-  # +resolve+ takes a kid ("<did>#key-doc") and returns an Ed25519::VerifyKey
-  # or nil.
+  # +resolve+ takes a kid ("<did>#key-doc") and returns the typed document key
+  # of the DID (DidDocumentKey::Key) or nil.
   def initialize(entries, resolve:)
     @requests = entries.select { |e| e["phase"] == "request" }
     @outcomes = entries.select { |e| e["phase"] == "outcome" }.to_h { |e| [e["requestId"], e] }
@@ -64,8 +65,8 @@ class WriteEvidence
     key = @resolve.call(jws.kid)
     if key.nil?
       problems << "the key #{jws.kid} cannot be resolved"
-    elsif !CompactJws.valid?(jws, key)
-      problems << "the token does not verify with the key of #{jws.signer}"
+    elsif (refusal = key.refusal(jws.header["alg"], jws.signing_input, jws.signature))
+      problems << "the token does not verify with the key of #{jws.signer}: #{refusal}"
     end
     problems << "the token is issued by #{claims['iss']}, the entry names #{entry['issuer']}" if claims["iss"] != entry["issuer"]
     problems << "the token's jti is not the one recorded" if claims["jti"] != entry["jti"]

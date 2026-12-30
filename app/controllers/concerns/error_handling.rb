@@ -48,6 +48,13 @@ module ErrorHandling
       render_result("ClientErrorBadRequest", text: e.message)
     end
 
+    # contentSpecificationIds that name EU specifications in a way the
+    # registry could not use (ContentSpecification). Raised before anything is
+    # written.
+    rescue_from ContentSpecification::InvalidError do |e|
+      render_result("ClientErrorBadRequest", text: e.message)
+    end
+
     # A write that would hand attributes that are not public to a custodian
     # that publishes everything it holds (ControlledCards), or to a collection
     # at which the custodian has not entered this service as reader

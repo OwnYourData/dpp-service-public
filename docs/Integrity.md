@@ -98,8 +98,9 @@ hashed. Definition:
   representation of EN 18223:2026 Annex A — the payload in the sense of
   EN 18223:2026, without the HTTP frame, without reformatting. The
   `serviceEndpoint` is an EN 18222:2026 read path, and those answer in the
-  compressed representation unless asked otherwise (8.1); a reader fetching it
-  therefore adds `representation=full` to the query. The full form is the one
+  compressed representation unless asked otherwise (8.1), as does the carrier
+  link; a reader fetching either therefore adds `representation=full` to the
+  query. The full form is the one
   that is stored, and the only one that carries everything the passport says:
   the compressed form is derived from it and leaves out what a data dictionary
   holds.
@@ -114,7 +115,7 @@ The verification step of a reader is therefore:
 
 ```
 1. scan data carrier           → the uniqueProductIdentifier, an https URL
-2. fetch                       → passport document (bytes B), full representation
+2. fetch with representation=full → passport document (bytes B)
 3. digitalProductPassportId    → take from B
 4. resolve DID                 → document v_n
 5. sha256(B) == payloadHash?   → integrity
@@ -440,7 +441,7 @@ X-DPP-Signature-State: signed
 
 ### Delivery
 
-`ReadDPPById` and `ReadDPPByProductId` answer with the JWS
+`ReadDPPById`, `ReadDPPByProductId` and the carrier link answer with the JWS
 (`Content-Type: application/jose`) when the request prefers `application/jose`
 over `application/json` in its `Accept` header, the state is `signed`, and the
 payload is exactly the JSON the same request would get otherwise. In practice

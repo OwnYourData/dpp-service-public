@@ -16,12 +16,16 @@
 #     */*, and whenever JSON is weighted at least as high as HTML;
 #   * HTML for a browser, which asks for text/html with a lead (PassportHtml);
 #   * the signature of the economic operator for application/jose, exactly
-#     where the read paths hand it out (OperatorSignatureDelivery).
+#     where the read paths hand it out (OperatorSignatureDelivery): with
+#     ?representation=full, the form it covers.
 #
-# The representation defaults to "full" here, as on the carrier path of the
-# custodian's pod, so that a carrier host can move between the two without a
-# reader noticing; ?representation=compressed gives the other form. The API
-# keeps its default of EN 18222:2026 8.1.
+# The representation is that of EN 18222:2026 8.1, as on the API: compressed
+# without the flag, ?representation=full for the expanded form. The EU registry
+# reads the passport at its product identifier and relies on that default; it
+# never adds the flag. What binds the passport -- the payload commitment and
+# the signature of the economic operator -- binds the full representation, so
+# a verifier asks for it (docs/Integrity.md sections 4 and 10). A page for a
+# browser is always rendered from the full representation.
 #
 # Access is that of the read paths: the public part without a token, more for
 # the owner and for a reader with access rights who presents one, with the
@@ -78,13 +82,6 @@ class CarrierController < ApplicationController
   end
 
   private
-
-  # ?representation=full unless the request says otherwise.
-  def representation
-    @representation ||= DppRepresentation.parse(
-      request.query_parameters.fetch("representation", DppRepresentation::FULL)
-    )
-  end
 
   def passport_for_request
     identifier = ProductIdentifier.parse!("https://#{request.host.downcase}#{request.path}")

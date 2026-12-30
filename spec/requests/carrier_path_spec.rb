@@ -49,14 +49,23 @@ RSpec.describe "Carrier path", type: :request do
   let(:as_json) { { "Accept" => "application/json" } }
 
   describe "JSON" do
-    it "answers the identifier with the passport whose uniqueProductIdentifier it is, in the full form" do
+    it "answers the identifier with the passport whose uniqueProductIdentifier it is, compressed by default" do
       get path, headers: as_json
 
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq("application/json")
       expect(json["uniqueProductIdentifier"]).to eq(product_id)
-      expect(json["elements"].first["objectType"]).to eq("DataElementCollection")
+      expect(json).not_to have_key("elements")
+      expect(json["ProductIdentification"]).to eq("ModelIdentifier" => "<b>LUM</b> & co", "OnModePower" => 8.5)
       expect(response.headers["Vary"]).to include("Accept")
+    end
+
+    it "answers HEAD like GET, without a body" do
+      head path, headers: as_json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("application/json")
+      expect(response.body).to be_empty
     end
 
     it "stays JSON for */*, for no Accept and when HTML is weighted lower" do
@@ -67,7 +76,10 @@ RSpec.describe "Carrier path", type: :request do
       end
     end
 
-    it "gives the compressed form when asked, and refuses another representation with 400" do
+    it "gives the full form when asked, and refuses another representation with 400" do
+      get path, params: { representation: "full" }, headers: as_json
+      expect(json["elements"].first["objectType"]).to eq("DataElementCollection")
+
       get path, params: { representation: "compressed" }, headers: as_json
       expect(json["ProductIdentification"]).to eq("ModelIdentifier" => "<b>LUM</b> & co", "OnModePower" => 8.5)
 

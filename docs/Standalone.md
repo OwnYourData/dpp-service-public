@@ -152,9 +152,11 @@ the passport move without a reprint.
 
 The printed string resolves where its host points. For the hosts listed in
 `DPP_CARRIER_HOSTS`, that is this service: there it answers every path as a
-product identifier, with the passport as JSON, as a page for a browser that asks
+product identifier, with the passport as JSON (compressed unless the request
+says `?representation=full`, as on the API), as a page for a browser that asks
 for `text/html`, or as the signature of the economic operator for
-`application/jose`, and nothing else ([Identifiers.md](Identifiers.md) §3). Each
+`application/jose` with `?representation=full`, and nothing else
+([Identifiers.md](Identifiers.md) §3). Each
 host needs a DNS record pointing at the instance and a certificate at the proxy.
 After a passport is created, `X-DPP-Carrier: served` or `unserved` says whether
 its identifier names one of these hosts; `/.well-known/dpp-service` lists them

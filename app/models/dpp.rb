@@ -537,11 +537,15 @@ class Dpp < ApplicationRecord
   # A passport with an access policy has to stay classifiable: the result is
   # classified before it is written, and AccessPolicy::InvalidError leaves the
   # passport as it was. Nor may the result hand attributes that are not public
-  # to a custodian that would publish them (ControlledPartNotHeld).
+  # to a custodian that would publish them (ControlledPartNotHeld). Where it
+  # names EU specifications in contentSpecificationIds, it has to name them
+  # as ContentSpecification requires.
   def apply_merge_patch!(patch)
     pod_storage.ensure_covers!("update") if pod?
 
-    merged = JsonMergePatch.apply(to_document, patch.deep_stringify_keys)
+    current = to_document
+    merged = JsonMergePatch.apply(current, patch.deep_stringify_keys)
+    ContentSpecification.check!(merged, previous: current["contentSpecificationIds"])
     access_classification(merged)
     ensure_controlled_part_held!(merged, storage_base_url, storage_collection_id) if pod?
 

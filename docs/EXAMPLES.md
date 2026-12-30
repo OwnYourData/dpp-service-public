@@ -403,6 +403,39 @@ curl -sS "$BASE/dpps/$ENC?representation=full" | jq '.elements[0].elementId'
 answered with `400` and the Result object. Request bodies are not affected: a
 merge patch always applies to the full form.
 
+### Passports that follow the EU semantic artefacts
+
+`contentSpecificationIds` (EN 18223:2026 Table 1) says which specifications a
+passport follows. A passport that names the core specification of the European
+Commission's semantic artefacts for digital product passports, from major
+version 2 on, is compressed the way those artefacts expect, so that the EU
+registry can read it at its product identifier:
+
+- a multilingual data element becomes an object keyed by language tag,
+  `{ "en-GB": "…", "de-AT": "…" }`, instead of a list of language and value;
+- `dppStatus` is given as a code of their vocabulary: `validStatus` for
+  `Active`, `invalidStatus` for `Archived`.
+
+The full representation is the same as for every other passport. Name the
+three levels the artefacts have, core, product and subgroup, for example for a
+battery of a light means of transport:
+
+```json
+"contentSpecificationIds": [
+  "https://repository.product-passport.ec.europa.eu/semantics/core/2.0.0",
+  "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/2.0.0",
+  "https://repository.product-passport.ec.europa.eu/semantics/products/batteries/subgroups/lmt/2.0.0"
+]
+```
+
+CreateDPP and UpdateDPP refuse such identifiers with `400` unless there is
+exactly one core, at most one product and one subgroup of that product (one is
+required where the product has subgroups), all of the same major version, of a
+release this service knows and that is valid at the time of the write; and,
+where the subgroup fixes a category element such as `batteryCategory`, a
+passport that carries it has to carry the category of the subgroup. Other
+values, such as `"EN 18223:2026"`, are not checked.
+
 ### What the response headers say about the content
 
 Every read carries the state of the payload commitment (EN 18246:2026;

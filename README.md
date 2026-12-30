@@ -85,6 +85,33 @@ recomputes step by step. The service uses it for the passport identifier and for
 actor identities; nothing in the API is specific to it, and `docs/Identifiers.md`
 says which identifier is which.
 
+## Reading a passport at its product identifier
+
+What a reader gets at the address on the data carrier:
+
+- **JSON, compressed by default.** Without a flag the answer is the
+  compressed representation of EN 18222:2026 8.1, as on the API.
+  `?representation=full` gives the expanded form of EN 18223:2026, with
+  `elements`.
+- **Verification reads the full representation.** The payload commitment in
+  the DID document and the signature of the economic operator bind it;
+  `bin/verify_dpp`, `bin/attest_payload` and `bin/sign_dpp` ask for it
+  ([docs/Integrity.md](docs/Integrity.md) sections 4 and 10).
+- **The signature of the economic operator** comes as a JWS with
+  `Accept: application/jose` and `?representation=full`. Without the flag the
+  answer is the compressed JSON, which carries no signature;
+  `X-DPP-Signature-State` says whether one exists.
+- **A browser** asking for `text/html` gets a page rendered from the full
+  representation.
+- **Passports that follow the EU semantic artefacts.** Where
+  `contentSpecificationIds` names their core specification from major
+  version 2 on, the compressed representation is the one those artefacts
+  expect: multilingual data elements as objects keyed by language tag, and
+  `dppStatus` as `validStatus` (`Active`) or `invalidStatus` (`Archived`). The
+  full representation stays EN 18223:2026. Other passports are compressed as
+  EN 18222:2026 describes. [docs/EXAMPLES.md](docs/EXAMPLES.md) shows such a
+  passport and the identifiers the service accepts.
+
 ## Client: the DPP Manager
 
 The **[DPP Manager](https://github.com/OwnYourData/dpp-manager-public)** is the

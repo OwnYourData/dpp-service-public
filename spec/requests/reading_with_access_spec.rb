@@ -357,7 +357,8 @@ RSpec.describe "Reading with access rights", type: :request do
       it "gives #{role || 'a reader without a token'} exactly #{attributes.join(', ')} on the carrier path" do
         allow(CarrierHosts).to receive(:list).and_return(["dpp.oydapp.eu"])
         host! "dpp.oydapp.eu"
-        get URI(product_id).path, headers: { "Accept" => "application/json" }
+        get URI(product_id).path, params: { representation: "full" },
+                                  headers: { "Accept" => "application/json" }
                                              .merge(who(role) ? { "Authorization" => bearer(who(role)) } : {})
 
         expect(response).to have_http_status(:ok)

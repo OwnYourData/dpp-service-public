@@ -99,9 +99,9 @@ with the same rules as `ReadDPPByProductId`:
 
 | Accept | Answer |
 |---|---|
-| none, `*/*`, `application/json` | the passport as JSON, in the full representation (`?representation=compressed` for the other) |
+| none, `*/*`, `application/json` | the passport as JSON, in the compressed representation as on the API (EN 18222:2026 8.1); `?representation=full` gives the expanded form |
 | `text/html` ahead of JSON | the same passport as a page for people, without script or cookie |
-| `application/jose` ahead of JSON | the signature of the economic operator, where it covers that JSON ([Integrity.md](Integrity.md) §10) |
+| `application/jose` ahead of JSON | the signature of the economic operator, with `?representation=full`, the form it covers ([Integrity.md](Integrity.md) §10) |
 
 The public part is what anyone gets; a reader with access rights presents a
 token, as on the read paths. Every answer varies on `Accept`. A carrier host

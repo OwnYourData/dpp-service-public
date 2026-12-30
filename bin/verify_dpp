@@ -68,9 +68,10 @@ rescue StandardError => e
   abort("cannot reach #{url}: #{e.class}: #{e.message}")
 end
 
-# The serviceEndpoint is an EN 18222:2026 read path, which answers in the
-# compressed representation unless asked otherwise (8.1). The commitment binds
-# the full one (docs/Integrity.md section 4), so that is what is asked for.
+# The carrier link and the serviceEndpoint answer in the compressed
+# representation unless asked otherwise (EN 18222:2026 8.1). The commitment
+# and the signature bind the full one (docs/Integrity.md sections 4 and 10),
+# so that is what is asked for at both.
 def full_form(url)
   uri = URI.parse(url)
   query = URI.decode_www_form(uri.query.to_s).reject { |key, _| key == "representation" }
@@ -84,8 +85,8 @@ abort("usage: bundle exec ruby bin/verify_dpp <carrier URL>") if carrier.to_s.em
 say("Verifying #{carrier}")
 
 # --- 1 + 2  the carrier link is the identifier, and it resolves -------------
-step("1/2  fetch the passport from the carrier link")
-code, body = fetch(carrier)
+step("1/2  fetch the passport from the carrier link, in the full representation")
+code, body = fetch(full_form(carrier))
 abort("  [FAIL] the carrier link answered #{code}") if code != 200
 ok("#{code}, #{body.bytesize} bytes")
 
@@ -237,12 +238,12 @@ end
 
 # Step 7: the signature of the economic operator (docs/Integrity.md section 10),
 # a JWS over exactly the JSON delivered at the same address, asked for with
-# Accept: application/jose -- at the carrier link first, as a phone would ask,
-# then at the serviceEndpoint in the full representation. Returns
+# Accept: application/jose -- at the carrier link first, then at the
+# serviceEndpoint, both in the full representation. Returns
 # [:valid | :invalid | :none, signer or nil].
 def check_signature(carrier, endpoint, operator)
   step("7    check the signature of the economic operator")
-  candidates = [carrier]
+  candidates = [full_form(carrier)]
   candidates << full_form(endpoint) unless endpoint.to_s.empty?
 
   candidates.uniq.each do |url|

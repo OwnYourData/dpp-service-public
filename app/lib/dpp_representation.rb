@@ -23,6 +23,21 @@ require "uri"
 # kept full and converted on the way out. A document that was stored without
 # "elements" is already compressed and is returned as it is in both cases.
 #
+# The EU profile. A passport whose contentSpecificationIds name the core
+# specification of the European Commission's semantic artefacts from major
+# version 2 on (https://repository.product-passport.ec.europa.eu/semantics/
+# core/X.Y.Z, X >= 2) follows those artefacts in its compressed form, which
+# depart from EN 18223:2026 in two places:
+#
+#   * a MultiLanguageDataElement is an object keyed by language tag,
+#     { "en-IE": "...", "de-AT": "..." }, instead of a list of language and
+#     value -- the departure the Commission's Semantic Data Guide declares;
+#   * dppStatus is a code of their instance-status vocabulary: "Active" is
+#     "validStatus", "Archived" is "invalidStatus".
+#
+# The full representation stays EN 18223:2026 for every passport; the profile
+# is a rule of the conversion and nothing else.
+#
 # Plain Ruby, no Rails: pod-dpp serves the same EN 18222 read paths and carries
 # a copy of this file and of ElementIdPath. Both are held to the vectors in
 # spec/fixtures/representation-vectors, which pod-dpp runs as well.
@@ -33,6 +48,14 @@ module DppRepresentation
   DEFAULT    = COMPRESSED
 
   class InvalidError < StandardError; end
+
+  # The core specification of the EU semantic artefacts; the profile applies
+  # from major version 2 on.
+  EU_CORE = %r{\Ahttps://repository\.product-passport\.ec\.europa\.eu/semantics/core/(\d+)\.\d+\.\d+\z}
+  EU_CORE_MAJOR = 2
+  # dppStatus as EN 18223:2026 has it -> the code of the EU instance-status
+  # vocabulary. Any other value is left as it is.
+  EU_STATUS = { "Active" => "validStatus", "Archived" => "invalidStatus" }.freeze
 
   # Element metadata that 5.2.2 leaves to the data dictionary, plus the two keys
   # the expanded form needs to say which element an object is and of what class.
@@ -59,7 +82,10 @@ module DppRepresentation
 
   # A whole passport in the requested representation.
   def passport(document, representation)
-    representation == FULL ? document : compress_document(document)
+    return document if representation == FULL
+
+    compressed = compress_document(document)
+    eu_profile?(document) ? eu_header(compressed) : compressed
   end
 
   # One element of +document+ in the requested representation. The element is
@@ -68,7 +94,18 @@ module DppRepresentation
   def element(element, representation, document:)
     return element if representation == FULL || !full?(document)
 
-    compress_element(element)
+    compress_element(element, eu: eu_profile?(document))
+  end
+
+  # Whether +document+ declares an EU core specification from major version 2
+  # on in its contentSpecificationIds.
+  def eu_profile?(document)
+    return false unless document.is_a?(Hash) && document["contentSpecificationIds"].is_a?(Array)
+
+    document["contentSpecificationIds"].any? do |id|
+      match = id.is_a?(String) && EU_CORE.match(id)
+      match && match[1].to_i >= EU_CORE_MAJOR
+    end
   end
 
   # +url+ with representation=full in its query, replacing any other value. For
@@ -93,32 +130,51 @@ module DppRepresentation
     return document unless full?(document)
 
     header = document.except("elements")
-    header.merge(compress_members(document["elements"]).except(*header.keys))
+    header.merge(compress_members(document["elements"], eu: eu_profile?(document)).except(*header.keys))
+  end
+
+  # The header of a compressed passport in the EU profile.
+  def eu_header(document)
+    status = document["dppStatus"]
+    return document unless status.is_a?(String) && EU_STATUS.key?(status)
+
+    document.merge("dppStatus" => EU_STATUS[status])
   end
 
   # One data element in its compressed shape -- the value it has under its
-  # elementId in the compressed passport.
-  def compress_element(element)
+  # elementId in the compressed passport. +eu+: in the EU profile.
+  def compress_element(element, eu: false)
     return element unless element.is_a?(Hash)
 
     case element["objectType"]
-    when "DataElementCollection"    then compress_members(children(element))         # 5.2.5
+    when "DataElementCollection"    then compress_members(children(element), eu: eu)  # 5.2.5
     when "SingleValuedDataElement"  then element["value"]                             # 5.2.6
-    when "MultiValuedDataElement"   then children(element).map { |item| compress_element(item) } # 5.2.7
-    when "MultiLanguageDataElement" then children(element)                            # 5.2.9
+    when "MultiValuedDataElement"   then children(element).map { |item| compress_element(item, eu: eu) } # 5.2.7
+    when "MultiLanguageDataElement" then eu ? language_map(children(element)) : children(element) # 5.2.9
     when "RelatedResource"          then element.except(*METADATA)                    # 5.2.8
-    else infer(element)
+    else infer(element, eu: eu)
     end
   end
 
   # Children of a container, keyed by their elementId (5.2.2). Table 2 makes the
   # elementId mandatory and unique within its level; a child without one has no
   # key in the compressed form and is left out.
-  def compress_members(children)
+  def compress_members(children, eu: false)
     Array(children).each_with_object({}) do |child, members|
       next unless child.is_a?(Hash) && child["elementId"].is_a?(String)
 
-      members[child["elementId"]] = compress_element(child)
+      members[child["elementId"]] = compress_element(child, eu: eu)
+    end
+  end
+
+  # The items of a MultiLanguageDataElement as the EU profile has them: one
+  # member per language tag. An item without a language tag has no key and is
+  # left out; of two items with the same tag the first counts.
+  def language_map(items)
+    Array(items).each_with_object({}) do |item, map|
+      next unless item.is_a?(Hash) && item["language"].is_a?(String)
+
+      map[item["language"]] = item["value"] unless map.key?(item["language"])
     end
   end
 
@@ -132,8 +188,8 @@ module DppRepresentation
   # An object without an objectType: a container if it has children, a value if
   # it is an element with one, otherwise an object of its own (a related
   # resource, a MultiLanguageValue) without the dictionary metadata.
-  def infer(element)
-    return compress_members(element["elements"]) if element["elements"].is_a?(Array)
+  def infer(element, eu: false)
+    return compress_members(element["elements"], eu: eu) if element["elements"].is_a?(Array)
     return element["value"] if element.key?("elementId") && element.key?("value")
 
     element.except(*METADATA)

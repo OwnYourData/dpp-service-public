@@ -1,0 +1,42 @@
+# The releases of the European Commission's semantic artefacts for digital
+# product passports that this service knows, as their manifests state them
+# (https://repository.product-passport.ec.europa.eu/semantics/). Only the
+# identifier, the period of validity and, for a product, its subgroups and
+# whether one is required; the artefacts themselves are not part of this
+# service. A passport naming a release that is not listed here, or one outside
+# its period of validity, is refused (ContentSpecification).
+#
+# A new release is added here when it is published; a release is never
+# removed, its valid_until is set instead.
+base: https://repository.product-passport.ec.europa.eu/semantics/
+core:
+  - version: 2.0.0
+    valid_from: 2026-11-26T00:00:00Z
+    valid_until:
+products:
+  batteries:
+    subgroup_required: true
+    category_element: batteryCategory
+    releases:
+      - version: 2.0.0
+        valid_from: 2026-11-26T00:00:00Z
+        valid_until:
+    subgroups:
+      evb:
+        category: electricVehicleBattery
+        releases:
+          - version: 2.0.0
+            valid_from: 2026-11-26T00:00:00Z
+            valid_until:
+      ind:
+        category: industrialBattery
+        releases:
+          - version: 2.0.0
+            valid_from: 2026-11-26T00:00:00Z
+            valid_until:
+      lmt:
+        category: lightMeansOfTransportBattery
+        releases:
+          - version: 2.0.0
+            valid_from: 2026-11-26T00:00:00Z
+            valid_until:

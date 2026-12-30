@@ -88,6 +88,11 @@ module Api
           return render_result("ClientErrorBadRequest", text: OperatorIdentifier::REFUSAL)
         end
 
+        # contentSpecificationIds that name EU specifications have to name
+        # them so that the registry can select its artefacts by them
+        # (ContentSpecification). Checked before minting as well.
+        ContentSpecification.check!(dpp.to_document)
+
         # The access policy named in X-DPP-Access-Policy has to be one this
         # operator registered, and it has to be able to classify the passport.
         # Checked like the identifiers, before the custodian is asked and

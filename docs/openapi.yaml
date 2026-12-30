@@ -1581,7 +1581,12 @@ components:
           description: Reference standard/schema version the DPP instance refers to.
         dppStatus:
           type: string
-          description: Status of the DPP instance as a digital resource.
+          description: >-
+            Status of the DPP instance as a digital resource. A passport whose
+            contentSpecificationIds name the EU core specification 2 or later
+            gives it in the compressed representation as the code of the EU
+            instance-status vocabulary: validStatus for Active, invalidStatus
+            for Archived.
           enum: [Active, Archived]
         lastUpdated:
           type: string
@@ -1597,6 +1602,17 @@ components:
         facilityId:
           allOf: [{ $ref: '#/components/schemas/Identifier' }]
           description: Identifier of a location/building in the value chain (optional).
+        contentSpecificationIds:
+          type: array
+          items: { type: string }
+          description: >-
+            The specifications the passport follows (optional). Identifiers of the
+            EU semantic artefacts (https://repository.product-passport.ec.europa.eu/semantics/…)
+            have to name one core, at most one product and one subgroup of it, of
+            the same major version, of a known and valid release; CreateDPP and
+            UpdateDPP answer anything else with 400. With the EU core
+            specification 2 or later the compressed representation follows the
+            EU artefacts (language maps, dppStatus codes).
         elements:
           type: array
           description: >-
